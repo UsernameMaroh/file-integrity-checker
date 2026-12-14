@@ -1,0 +1,1 @@
+scanning or attacking systems you don't own or have written permission to test is illegal, and this tool only monitors your own test folder
