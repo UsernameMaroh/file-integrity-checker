@@ -1,5 +1,7 @@
 import hashlib
 import os
+import json
+import sys
 def hash_file(path):
     sha256 = hashlib.sha256()
     try:
@@ -14,24 +16,75 @@ def hash_file(path):
         print(f"[ERROR] {path}: {error}")
         return None
 
-def scan_folder(folder):
-    if not os.path.isdir(folder):
-        print("[ERROR] Folder does not exist!")
+def build_snapshot(folder):
+    snapshot = {}
+    for root, dirs, files in os.walk(folder):
+        for filename in files:
+            full_path = os.path.join(root, filename)
+            rel_path = os.path.relpath(full_path, folder)
+            file_hash = hash_file(full_path)
+            if file_hash:
+                snapshot[rel_path] = file_hash
+    return snapshot
+
+def save_baseline(folder, baseline_file="baseline.json"):
+    snapshot = build_snapshot(folder)
+    with open(baseline_file, "w") as f:
+        json.dump(snapshot, f, indent=4)
+    print(f"Baseline saved to {baseline_file} ({len(snapshot)} files).")
+
+def check_integrity(folder, baseline_file="baseline.json"):
+    if not os.path.exists(baseline_file):
+        print(f"[ERROR] {baseline_file} not found. Run 'baseline' first.")
         return
 
-    print("\n===== SHA-256 FILE SCANNER =====\n")
+    with open(baseline_file, "r") as f:
+        old_snapshot = json.load(f)
 
-    for f in sorted(os.listdir(folder)):
-        full_address = os.path.join(folder, f)
+    new_snapshot = build_snapshot(folder)
 
-        if os.path.isfile(full_address):
-            file_hash = hash_file(full_address)
+    old_keys = set(old_snapshot.keys())
+    new_keys = set(new_snapshot.keys())
 
-            if file_hash:
-                print(f"File: {f}")
-                print(f"SHA-256: {file_hash}\n")
+    added = sorted(new_keys - old_keys)
+    deleted = sorted(old_keys - new_keys)
+    modified = sorted(
+        path for path in (old_keys & new_keys)
+        if old_snapshot[path] != new_snapshot[path]
+    )
 
-scan_folder("test_folder")
+    if not added and not deleted and not modified:
+        print ("No changes detected.")
+        return
+
+    print("=== ADDED ===")
+    for path in added:
+        print(f" + {path}")
+
+    print("=== MODIFIED ===")
+    for path in modified:
+        print(f"~ {path}")
+
+    print ("=== DELETED ===")
+    for path in deleted:
+        print(f"- {path}")
+
+if __name__ == "__main__":
+    target_folder = "test_folder"
+    if len(sys.argv) <2:
+        print("Usage: python hasher.py [baseline|check]")
+        sys.exit(1)
+    elif sys.argv[1] == "baseline":
+        save_baseline(target_folder)
+    elif sys.argv[1] == "check":
+        check_integrity(target_folder)
+    else:
+            print("Unknown command. Use 'baseline' or 'check'.")
+
+
+
+
+
 
 
 
