@@ -1,0 +1,12 @@
+{
+    "ignore_patterns": [
+        "*.tmp",
+        "*.swp",
+        ".git",
+        ".git/*",
+        "__pycache__",
+        "__pycache__/*",
+        "filewatch.log",
+        "baseline.json"
+    ]
+}
